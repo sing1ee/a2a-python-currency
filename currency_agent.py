@@ -1,8 +1,9 @@
 import logging
 import json
 from typing import Any, Dict, List, Optional
-import httpx
-from os import getenv
+
+import openai
+import os
 from dotenv import load_dotenv
 from collections.abc import AsyncIterable
 
@@ -42,10 +43,13 @@ Note: Return the response in the JSON format, only json is allowed.
 """
 
     def __init__(self):
-        self.api_key = getenv("OPENROUTER_API_KEY")
-        self.api_base = getenv("OPENROUTER_BASE_URL")
-        self.model = "anthropic/claude-3.7-sonnet"
+        self.api_key = os.getenv("OPENROUTER_API_KEY")
+        self.api_base = os.getenv("OPENROUTER_BASE_URL")
+        self.model = "openai/gpt-4.1-nano"
         self.conversation_history: List[Dict[str, str]] = []
+        openai.api_key = self.api_key
+        if self.api_base:
+            openai.api_base = self.api_base
 
     async def get_exchange_rate(
         self,
@@ -54,6 +58,8 @@ Note: Return the response in the JSON format, only json is allowed.
         currency_date: str = 'latest',
     ) -> Dict[str, Any]:
         """Get current exchange rate between currencies."""
+        # Frankfurter API 仍用 httpx，保留原本查詢匯率的方式
+        import httpx
         try:
             response = httpx.get(
                 f'https://api.frankfurter.app/{currency_date}',
@@ -74,23 +80,25 @@ Note: Return the response in the JSON format, only json is allowed.
             return {'error': 'Invalid JSON response from API.'}
 
     async def _call_openai(self, messages: List[Dict[str, str]]) -> Dict[str, Any]:
-        """Call OpenAI API through OpenRouter."""
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(
-                f"{self.api_base}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": self.model,
-                    "messages": messages,
-                    "temperature": 0.7,
-                    "stream": False,
-                },
+        """Call OpenAI API through OpenRouter using openai-python."""
+        # openai-python 不支援 async，這裡用 thread 包裝
+        import asyncio
+        loop = asyncio.get_event_loop()
+        def sync_call():
+            client = openai.OpenAI(api_key=self.api_key, base_url=self.api_base)
+
+            completion = client.chat.completions.create(
+                model="openai/gpt-4.1-nano",
+                messages=messages,
+                temperature=0.7,
             )
-            response.raise_for_status()
-            return response.json()
+            if completion.choices:
+                return completion#.choices[0].message.content
+            
+        response = await loop.run_in_executor(None, sync_call)
+        print(f"OpenAI response: {response}")
+        # openai-python 回傳物件，需轉成 dict
+        return response
 
     async def stream(self, query: str, session_id: str) -> AsyncIterable[Dict[str, Any]]:
         """Stream the response for a given query."""
@@ -102,7 +110,7 @@ Note: Return the response in the JSON format, only json is allowed.
 
         # Get response from OpenAI
         response = await self._call_openai(messages)
-        assistant_message = response["choices"][0]["message"]["content"]
+        assistant_message = response.choices[0].message.content
         try:
             # Try to parse the response as JSON
             parsed_response = json.loads(assistant_message)
@@ -142,8 +150,8 @@ Note: Return the response in the JSON format, only json is allowed.
                     messages = [{"role": "system", "content": self.SYSTEM_PROMPT}] + self.conversation_history
                     # Get final response after tool use
                     final_response = await self._call_openai(messages)
-                    final_message = final_response["choices"][0]["message"]["content"]
-                    logger.info(f"Final message: {final_response["choices"][0]["message"]}")
+                    final_message = final_response.choices[0].message.content
+                    logger.info(f"Final message: {final_response.choices[0].message.content}")
                     parsed_response = json.loads(final_message)
 
             # Add assistant response to conversation history
