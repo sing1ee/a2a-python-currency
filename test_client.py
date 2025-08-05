@@ -13,10 +13,11 @@ Do not attempt to answer unrelated questions.
 Always respond in JSON format: {"status": "completed", "message": "your response message"}
 """
 
+
 def ask_exchange_rate(question: str) -> str:
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": question}
+        {"role": "user", "content": question},
     ]
     api_key = os.getenv("OPENROUTER_API_KEY")
     api_base = os.getenv("OPENROUTER_BASE_URL")
@@ -33,17 +34,19 @@ def ask_exchange_rate(question: str) -> str:
     if completion.choices:
         return completion.choices[0].message.content
 
+
 def main():
     questions = [
         "how much is 100 USD in CAD?",
         "how much is 50 EUR in JPY?",
         "how much is 100 USD?",
-        "how much is 100 USD in GBP?"
+        "how much is 100 USD in GBP?",
     ]
     for q in questions:
         print(f"--- Question: {q} ---")
         answer = ask_exchange_rate(q)
         print(answer)
+
 
 if __name__ == "__main__":
     main()
