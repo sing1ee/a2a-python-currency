@@ -18,10 +18,9 @@ load_dotenv()
 
 
 @click.command()
-@click.option('--host', 'host', default='localhost')
-@click.option('--port', 'port', default=10000)
+@click.option("--host", "host", default="localhost")
+@click.option("--port", "port", default=10000)
 def main(host: str, port: int):
-
     client = httpx.AsyncClient()
     request_handler = DefaultRequestHandler(
         agent_executor=CurrencyAgentExecutor(),
@@ -41,17 +40,17 @@ def get_agent_card(host: str, port: int):
     """Returns the Agent Card for the Currency Agent."""
     capabilities = AgentCapabilities(streaming=True, pushNotifications=True)
     skill = AgentSkill(
-        id='convert_currency',
-        name='Currency Exchange Rates Tool',
-        description='Helps with exchange values between various currencies',
-        tags=['currency conversion', 'currency exchange'],
-        examples=['What is exchange rate between USD and GBP?'],
+        id="convert_currency",
+        name="Currency Exchange Rates Tool",
+        description="Helps with exchange values between various currencies",
+        tags=["currency conversion", "currency exchange"],
+        examples=["What is exchange rate between USD and GBP?"],
     )
     return AgentCard(
-        name='Currency Agent',
-        description='Helps with exchange rates for currencies',
-        url=f'http://{host}:{port}/',
-        version='1.0.0',
+        name="Currency Agent",
+        description="Helps with exchange rates for currencies",
+        url=f"http://{host}:{port}/",
+        version="1.0.0",
         defaultInputModes=CurrencyAgent.SUPPORTED_CONTENT_TYPES,
         defaultOutputModes=CurrencyAgent.SUPPORTED_CONTENT_TYPES,
         capabilities=capabilities,
@@ -59,5 +58,5 @@ def get_agent_card(host: str, port: int):
     )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
